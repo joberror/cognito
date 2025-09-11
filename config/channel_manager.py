@@ -17,25 +17,32 @@ class ChannelManager:
     def __init__(self):
         self.channels_collection = get_collection('channels')
     
-    async def add_channel(self, channel_id: int, channel_username: str = None, 
+    async def add_channel(self, channel_id: int, channel_username: str = None,
                          channel_name: str = None, added_by: int = None) -> bool:
         """Add a channel to monitoring."""
         try:
+            logger.info(f"Attempting to add channel {channel_id} with username {channel_username}")
+
             if not self.channels_collection:
                 logger.error("Channels collection not available")
                 return False
-            
+
             # Check if channel already exists
+            logger.info(f"Checking if channel {channel_id} already exists")
             existing = self.channels_collection.find_one({'channel_id': channel_id})
+            logger.info(f"Existing channel check result: {existing is not None}")
+
             if existing:
                 # Update existing channel to active if it was inactive
                 if not existing.get('is_active', True):
+                    logger.info(f"Reactivating inactive channel {channel_id}")
                     self.channels_collection.update_one(
                         {'channel_id': channel_id},
                         {
                             '$set': {
                                 'is_active': True,
-                                'is_monitored': True,
+                                'is_monitored': False,  # Default to OFF as per requirements
+                                'is_searchable': False,  # Default to OFF as per requirements
                                 'updated_at': datetime.utcnow(),
                                 'reactivated_by': added_by,
                                 'reactivated_at': datetime.utcnow()
@@ -46,7 +53,7 @@ class ChannelManager:
                     return True
                 else:
                     logger.info(f"Channel {channel_id} already exists and is active")
-                    return True
+                    return "already_exists"  # Return special value to indicate it already exists
             
             # Add new channel
             channel_doc = {

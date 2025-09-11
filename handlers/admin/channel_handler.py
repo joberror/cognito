@@ -131,7 +131,10 @@ class ChannelHandler:
         
         try:
             # Get channel information from Telegram
+            logger.info(f"Getting channel info for: {channel_info}")
             telegram_info = await get_channel_info_from_telegram(context.bot, channel_info)
+            logger.info(f"Telegram info result: {telegram_info}")
+
             if not telegram_info:
                 await processing_msg.edit_text(
                     "❌ <b>Channel Not Found</b>\n\n"
@@ -144,7 +147,10 @@ class ChannelHandler:
                 return
             
             # Verify bot admin permissions
+            logger.info(f"Verifying bot permissions for channel: {telegram_info['channel_id']}")
             has_permissions = await verify_bot_admin_permissions(context.bot, telegram_info['channel_id'])
+            logger.info(f"Bot permissions result: {has_permissions}")
+
             if not has_permissions:
                 await processing_msg.edit_text(
                     "🔒 <b>Insufficient Permissions</b>\n\n"
@@ -156,16 +162,18 @@ class ChannelHandler:
                     parse_mode=ParseMode.HTML
                 )
                 return
-            
+
             # Add channel to database
+            logger.info(f"Adding channel to database: {telegram_info['channel_id']}")
             success = await add_channel(
                 channel_id=telegram_info['channel_id'],
                 channel_username=telegram_info.get('username'),
                 channel_name=telegram_info.get('title'),
                 added_by=user_id
             )
+            logger.info(f"Add channel result: {success}")
             
-            if success:
+            if success == True:
                 await processing_msg.edit_text(
                     f"✅ <b>Channel Added Successfully!</b>\n\n"
                     f"📺 <b>Channel:</b> {telegram_info.get('title', 'Unknown')}\n"
@@ -178,11 +186,23 @@ class ChannelHandler:
                         InlineKeyboardButton("📺 Manage Channels", callback_data="manage_channels")
                     ]])
                 )
+            elif success == "already_exists":
+                await processing_msg.edit_text(
+                    f"⚠️ <b>Channel Already Added</b>\n\n"
+                    f"📺 <b>Channel:</b> {telegram_info.get('title', 'Unknown')}\n"
+                    f"🆔 <b>ID:</b> <code>{telegram_info['channel_id']}</code>\n\n"
+                    f"This channel is already in your monitoring list.\n"
+                    f"Use <code>/channel</code> to manage its settings.",
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=InlineKeyboardMarkup([[
+                        InlineKeyboardButton("📺 Manage Channels", callback_data="manage_channels")
+                    ]])
+                )
             else:
                 await processing_msg.edit_text(
                     "❌ <b>Failed to Add Channel</b>\n\n"
-                    "The channel might already be added or there was a database error.\n"
-                    "Use <code>/channel list</code> to check existing channels.",
+                    "There was a database error while adding the channel.\n"
+                    "Please try again later or contact support.",
                     parse_mode=ParseMode.HTML
                 )
                 

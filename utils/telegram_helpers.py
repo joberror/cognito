@@ -325,7 +325,9 @@ def validate_channel_identifier(identifier: str) -> Dict[str, Any]:
     if identifier.startswith('-100'):
         try:
             channel_id = int(identifier)
-            if channel_id < -1002147483647:  # Valid Telegram channel ID range
+            # Telegram channel IDs are negative numbers starting with -100
+            # Valid range is approximately -1001000000000 to -1002147483647
+            if channel_id < -1000000000000:  # Valid Telegram channel ID range
                 result['valid'] = True
                 result['type'] = 'id'
                 result['normalized'] = channel_id
