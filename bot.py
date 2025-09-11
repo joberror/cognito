@@ -19,6 +19,7 @@ from telegram.ext import (
 
 # Import handlers
 from handlers.user.welcome_handler import welcome_handler
+from handlers.admin.channel_handler import channel_handler
 
 # Load environment variables
 load_dotenv()
@@ -105,8 +106,12 @@ class CognitoBot:
         self.application.add_handler(CommandHandler("start", welcome_handler.handle_start_command))
         self.application.add_handler(CommandHandler("intro", welcome_handler.handle_intro_command))
 
-        # Callback query handler for inline keyboards
+        # Channel management commands
+        self.application.add_handler(CommandHandler("channel", channel_handler.handle_channel_command))
+
+        # Callback query handlers for inline keyboards
         self.application.add_handler(CallbackQueryHandler(welcome_handler.handle_callback_query))
+        self.application.add_handler(CallbackQueryHandler(channel_handler.handle_callback_query))
 
         # Error handler
         self.application.add_error_handler(self.error_handler)

@@ -54,7 +54,8 @@ class ChannelManager:
                 'channel_username': channel_username,
                 'channel_name': channel_name,
                 'is_active': True,
-                'is_monitored': True,
+                'is_monitored': False,  # Disabled by default as per requirements
+                'is_searchable': False,  # Disabled by default as per requirements
                 'added_by': added_by,
                 'created_at': datetime.utcnow(),
                 'updated_at': datetime.utcnow(),
@@ -294,3 +295,22 @@ async def get_channel_info(channel_id: int) -> Optional[Dict[str, Any]]:
 async def get_channel_stats() -> Dict[str, int]:
     """Get channel statistics."""
     return await channel_manager.get_channel_stats()
+
+
+async def get_active_channels_count() -> int:
+    """Get count of active monitored channels."""
+    try:
+        channels = await get_active_channels()
+        return len(channels)
+    except Exception as e:
+        logger.error(f"Error getting active channels count: {e}")
+        return 0
+
+
+async def toggle_channel_search(channel_id: int, enabled: bool, updated_by: int = None) -> bool:
+    """Enable or disable search for a channel."""
+    return await channel_manager.update_channel_settings(
+        channel_id,
+        {'is_searchable': enabled},
+        updated_by
+    )
