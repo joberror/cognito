@@ -39,35 +39,55 @@ class MongoDBManager:
         except:
             return 'media_bot'
     
-    def connect(self) -> bool:
-        """Establish connection to MongoDB."""
-        try:
-            logger.info("Connecting to MongoDB...")
-            
-            self.client = MongoClient(
-                self._connection_string,
-                serverSelectionTimeoutMS=5000,  # 5 second timeout
-                connectTimeoutMS=10000,  # 10 second connection timeout
-                socketTimeoutMS=20000,   # 20 second socket timeout
-                maxPoolSize=50,          # Maximum connection pool size
-                retryWrites=True         # Enable retryable writes
-            )
-            
-            # Test the connection
-            self.client.admin.command('ping')
-            
-            # Get the database
-            self.database = self.client[self._database_name]
-            
-            logger.info(f"Successfully connected to MongoDB database: {self._database_name}")
-            return True
-            
-        except (ConnectionFailure, ServerSelectionTimeoutError) as e:
-            logger.error(f"Failed to connect to MongoDB: {e}")
-            return False
-        except Exception as e:
-            logger.error(f"Unexpected error connecting to MongoDB: {e}")
-            return False
+    def connect(self, max_retries: int = 3) -> bool:
+        """Establish connection to MongoDB with retry logic."""
+        import time
+
+        for attempt in range(max_retries):
+            try:
+                logger.info(f"Connecting to MongoDB... (attempt {attempt + 1}/{max_retries})")
+
+                self.client = MongoClient(
+                    self._connection_string,
+                    serverSelectionTimeoutMS=10000,  # 10 second timeout
+                    connectTimeoutMS=10000,  # 10 second connection timeout
+                    socketTimeoutMS=20000,   # 20 second socket timeout
+                    maxPoolSize=50,          # Maximum connection pool size
+                    retryWrites=True,        # Enable retryable writes
+                    retryReads=True          # Enable retryable reads
+                )
+
+                # Test the connection
+                self.client.admin.command('ping')
+
+                # Get the database
+                self.database = self.client[self._database_name]
+
+                logger.info(f"✅ Successfully connected to MongoDB database: {self._database_name}")
+                return True
+
+            except (ConnectionFailure, ServerSelectionTimeoutError) as e:
+                logger.error(f"❌ Connection attempt {attempt + 1} failed: {e}")
+                if self.client:
+                    self.client.close()
+                self.client = None
+                self.database = None
+
+                if attempt < max_retries - 1:
+                    wait_time = 2 * (attempt + 1)  # Exponential backoff
+                    logger.info(f"⏳ Waiting {wait_time} seconds before retry...")
+                    time.sleep(wait_time)
+
+            except Exception as e:
+                logger.error(f"❌ Unexpected error connecting to MongoDB: {e}")
+                if self.client:
+                    self.client.close()
+                self.client = None
+                self.database = None
+                return False
+
+        logger.error(f"❌ Failed to connect to MongoDB after {max_retries} attempts")
+        return False
     
     def disconnect(self):
         """Close MongoDB connection."""
@@ -215,6 +235,13 @@ def get_mongodb_connection() -> Optional[Database]:
 
 def get_collection(collection_name: str) -> Optional[Collection]:
     """Get a specific MongoDB collection."""
+    # Ensure connection is established
+    if not mongodb_manager.database:
+        logger.info("Database not connected, attempting to connect...")
+        if not mongodb_manager.connect():
+            logger.error("Failed to establish database connection")
+            return None
+
     return mongodb_manager.get_collection(collection_name)
 
 

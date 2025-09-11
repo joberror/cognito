@@ -21,6 +21,9 @@ from telegram.ext import (
 from handlers.user.welcome_handler import welcome_handler
 from handlers.admin.channel_handler import channel_handler
 
+# Import database
+from config.mongodb import initialize_mongodb
+
 # Load environment variables
 load_dotenv()
 
@@ -43,6 +46,13 @@ class CognitoBot:
         if not self.bot_token:
             raise ValueError("BOT_TOKEN not found in environment variables")
 
+        # Initialize database connection
+        logger.info("Initializing MongoDB connection...")
+        if initialize_mongodb():
+            logger.info("✅ MongoDB connection established")
+        else:
+            logger.error("❌ Failed to connect to MongoDB")
+
     async def setup_handlers(self):
         """Set up all command and callback handlers."""
         logger.info("Setting up bot handlers...")
@@ -51,8 +61,12 @@ class CognitoBot:
         self.application.add_handler(CommandHandler("start", welcome_handler.handle_start_command))
         self.application.add_handler(CommandHandler("intro", welcome_handler.handle_intro_command))
 
-        # Callback query handler for inline keyboards
+        # Channel management commands
+        self.application.add_handler(CommandHandler("channel", channel_handler.handle_channel_command))
+
+        # Callback query handlers for inline keyboards
         self.application.add_handler(CallbackQueryHandler(welcome_handler.handle_callback_query))
+        self.application.add_handler(CallbackQueryHandler(channel_handler.handle_callback_query))
 
         # Error handler
         self.application.add_error_handler(self.error_handler)
