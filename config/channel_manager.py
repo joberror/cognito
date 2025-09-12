@@ -21,16 +21,21 @@ class ChannelManager:
                          channel_name: str = None, added_by: int = None) -> bool:
         """Add a channel to monitoring."""
         try:
-            logger.info(f"Attempting to add channel {channel_id} with username {channel_username}")
+            logger.info(f"🔥 CHANNEL_MANAGER: add_channel called with {channel_id}")
+            logger.info(f"🔥 CHANNEL_MANAGER: collection available = {self.channels_collection is not None}")
 
             if self.channels_collection is None:
-                logger.error("Channels collection not available")
+                logger.error("🔥 CHANNEL_MANAGER: Channels collection not available")
                 return False
 
             # Check if channel already exists
-            logger.info(f"Checking if channel {channel_id} already exists")
-            existing = self.channels_collection.find_one({'channel_id': channel_id})
-            logger.info(f"Existing channel check result: {existing is not None}")
+            logger.info(f"🔥 CHANNEL_MANAGER: Checking if channel {channel_id} already exists")
+            try:
+                existing = self.channels_collection.find_one({'channel_id': channel_id})
+                logger.info(f"🔥 CHANNEL_MANAGER: find_one completed, result: {existing is not None}")
+            except Exception as find_error:
+                logger.error(f"🔥 CHANNEL_MANAGER: Error in find_one: {find_error}")
+                return False
 
             if existing:
                 # Update existing channel to active if it was inactive
@@ -52,7 +57,7 @@ class ChannelManager:
                     logger.info(f"Channel {channel_id} reactivated")
                     return True
                 else:
-                    logger.info(f"Channel {channel_id} already exists and is active")
+                    logger.info(f"🔥 CHANNEL_MANAGER: Channel {channel_id} already exists and is active")
                     return "already_exists"  # Return special value to indicate it already exists
             
             # Add new channel
@@ -73,13 +78,19 @@ class ChannelManager:
                 'max_file_size': 2147483648,  # 2GB default
             }
 
-            result = self.channels_collection.insert_one(channel_doc)
+            logger.info(f"🔥 CHANNEL_MANAGER: Inserting new channel document")
+            try:
+                result = self.channels_collection.insert_one(channel_doc)
+                logger.info(f"🔥 CHANNEL_MANAGER: Insert completed, inserted_id: {result.inserted_id}")
 
-            if result.inserted_id:
-                logger.info(f"Channel {channel_id} ({channel_username}) added successfully")
-                return True
-            else:
-                logger.error(f"Failed to add channel {channel_id}")
+                if result.inserted_id:
+                    logger.info(f"🔥 CHANNEL_MANAGER: Channel {channel_id} ({channel_username}) added successfully")
+                    return True
+                else:
+                    logger.error(f"🔥 CHANNEL_MANAGER: Failed to add channel {channel_id} - no inserted_id")
+                    return False
+            except Exception as insert_error:
+                logger.error(f"🔥 CHANNEL_MANAGER: Error in insert_one: {insert_error}")
                 return False
                 
         except Exception as e:
@@ -138,14 +149,18 @@ class ChannelManager:
     async def get_all_channels(self, include_inactive: bool = False) -> List[Dict[str, Any]]:
         """Get all channels (active and optionally inactive)."""
         try:
+            logger.info(f"🔥 GET_ALL_CHANNELS: Collection available: {self.channels_collection is not None}")
             if self.channels_collection is None:
+                logger.error("🔥 GET_ALL_CHANNELS: Collection is None!")
                 return []
-            
+
             query = {}
             if not include_inactive:
                 query['is_active'] = True
-            
+
+            logger.info(f"🔥 GET_ALL_CHANNELS: Query: {query}")
             channels = list(self.channels_collection.find(query).sort('created_at', 1))
+            logger.info(f"🔥 GET_ALL_CHANNELS: Found {len(channels)} channels")
             return channels
             
         except Exception as e:
@@ -268,10 +283,13 @@ channel_manager = ChannelManager()
 
 
 # Convenience functions
-async def add_channel(channel_id: int, channel_username: str = None, 
+async def add_channel(channel_id: int, channel_username: str = None,
                      channel_name: str = None, added_by: int = None) -> bool:
     """Add a channel to monitoring."""
-    return await channel_manager.add_channel(channel_id, channel_username, channel_name, added_by)
+    logger.info(f"🔥 CONVENIENCE: add_channel called with {channel_id}")
+    result = await channel_manager.add_channel(channel_id, channel_username, channel_name, added_by)
+    logger.info(f"🔥 CONVENIENCE: add_channel result = {result}")
+    return result
 
 
 async def remove_channel(channel_id: int, removed_by: int = None) -> bool:
@@ -286,7 +304,10 @@ async def get_active_channels() -> List[Dict[str, Any]]:
 
 async def get_all_channels(include_inactive: bool = False) -> List[Dict[str, Any]]:
     """Get all channels."""
-    return await channel_manager.get_all_channels(include_inactive)
+    logger.info(f"🔥 CONVENIENCE_GET_ALL: Called with include_inactive={include_inactive}")
+    result = await channel_manager.get_all_channels(include_inactive)
+    logger.info(f"🔥 CONVENIENCE_GET_ALL: Returning {len(result)} channels")
+    return result
 
 
 async def is_channel_monitored(channel_id: int) -> bool:
@@ -312,6 +333,11 @@ async def get_active_channels_count() -> int:
     except Exception as e:
         logger.error(f"Error getting active channels count: {e}")
         return 0
+
+
+async def toggle_channel_monitoring(channel_id: int, enabled: bool, updated_by: int = None) -> bool:
+    """Enable or disable monitoring for a channel."""
+    return await channel_manager.toggle_channel_monitoring(channel_id, enabled, updated_by)
 
 
 async def toggle_channel_search(channel_id: int, enabled: bool, updated_by: int = None) -> bool:

@@ -131,7 +131,9 @@ class ChannelHandler:
         
         try:
             # Get channel information from Telegram
+            logger.info(f"Step 1: Getting channel info for {channel_info}")
             telegram_info = await get_channel_info_from_telegram(context.bot, channel_info)
+            logger.info(f"Step 1 result: {telegram_info is not None}")
 
             if not telegram_info:
                 await processing_msg.edit_text(
@@ -145,7 +147,9 @@ class ChannelHandler:
                 return
             
             # Verify bot admin permissions
+            logger.info(f"Step 2: Verifying bot permissions for {telegram_info['channel_id']}")
             has_permissions = await verify_bot_admin_permissions(context.bot, telegram_info['channel_id'])
+            logger.info(f"Step 2 result: {has_permissions}")
 
             if not has_permissions:
                 await processing_msg.edit_text(
@@ -160,12 +164,26 @@ class ChannelHandler:
                 return
 
             # Add channel to database
-            success = await add_channel(
-                channel_id=telegram_info['channel_id'],
-                channel_username=telegram_info.get('username'),
-                channel_name=telegram_info.get('title'),
-                added_by=user_id
-            )
+            logger.info(f"Step 3: Adding channel to database")
+            logger.info(f"Channel ID: {telegram_info['channel_id']}")
+            logger.info(f"Channel name: {telegram_info.get('title')}")
+            logger.info(f"User ID: {user_id}")
+
+            try:
+                logger.info("Step 3a: About to call add_channel function")
+                success = await add_channel(
+                    channel_id=telegram_info['channel_id'],
+                    channel_username=telegram_info.get('username'),
+                    channel_name=telegram_info.get('title'),
+                    added_by=user_id
+                )
+                logger.info(f"Step 3b: add_channel returned: {success} (type: {type(success)})")
+            except Exception as add_error:
+                logger.error(f"Step 3c: Exception in add_channel: {add_error}")
+                logger.error(f"Step 3c: Exception type: {type(add_error)}")
+                import traceback
+                logger.error(f"Step 3c: Traceback: {traceback.format_exc()}")
+                success = False
             
             if success == True:
                 await processing_msg.edit_text(
@@ -262,8 +280,10 @@ class ChannelHandler:
     
     async def _show_channel_list(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         """Show list of all channels with management options."""
+        logger.info("🔥 HANDLER: Getting channel list...")
         channels = await get_all_channels(include_inactive=False)
-        
+        logger.info(f"🔥 HANDLER: Retrieved {len(channels)} channels")
+
         if not channels:
             await update.message.reply_text(
                 "📺 <b>Channel Management</b>\n\n"
@@ -465,7 +485,9 @@ class ChannelHandler:
 
     async def _show_channel_list_callback(self, query, context):
         """Show channel list via callback query."""
+        logger.info("🔥 HANDLER_CALLBACK: Getting channel list...")
         channels = await get_all_channels(include_inactive=False)
+        logger.info(f"🔥 HANDLER_CALLBACK: Retrieved {len(channels)} channels")
 
         if not channels:
             await query.edit_message_text(
