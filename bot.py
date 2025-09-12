@@ -64,9 +64,15 @@ class CognitoBot:
         # Channel management commands
         self.application.add_handler(CommandHandler("channel", channel_handler.handle_channel_command))
 
-        # Callback query handlers for inline keyboards
-        self.application.add_handler(CallbackQueryHandler(welcome_handler.handle_callback_query))
-        self.application.add_handler(CallbackQueryHandler(channel_handler.handle_callback_query))
+        # Callback query handlers for inline keyboards with pattern filtering
+        self.application.add_handler(CallbackQueryHandler(
+            welcome_handler.handle_callback_query,
+            pattern="^(help_tutorial|search_tips|admin_panel|bot_stats|back_to_welcome)$"
+        ))
+        self.application.add_handler(CallbackQueryHandler(
+            channel_handler.handle_callback_query,
+            pattern="^(manage_channels|add_channel_prompt|refresh_channels|channel_help|manage_channel_.*|toggle_monitoring_.*|toggle_search_.*|ask_remove_.*|confirm_remove_.*|cancel_remove)$"
+        ))
 
         # Error handler
         self.application.add_error_handler(self.error_handler)
@@ -123,9 +129,15 @@ class CognitoBot:
         # Channel management commands
         self.application.add_handler(CommandHandler("channel", channel_handler.handle_channel_command))
 
-        # Callback query handlers for inline keyboards
-        self.application.add_handler(CallbackQueryHandler(welcome_handler.handle_callback_query))
-        self.application.add_handler(CallbackQueryHandler(channel_handler.handle_callback_query))
+        # Callback query handlers for inline keyboards with pattern filtering
+        self.application.add_handler(CallbackQueryHandler(
+            welcome_handler.handle_callback_query,
+            pattern="^(help_tutorial|search_tips|admin_panel|bot_stats|back_to_welcome)$"
+        ))
+        self.application.add_handler(CallbackQueryHandler(
+            channel_handler.handle_callback_query,
+            pattern="^(manage_channels|add_channel_prompt|refresh_channels|channel_help|manage_channel_.*|toggle_monitoring_.*|toggle_search_.*|ask_remove_.*|confirm_remove_.*|cancel_remove)$"
+        ))
 
         # Error handler
         self.application.add_error_handler(self.error_handler)

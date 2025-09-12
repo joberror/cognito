@@ -100,10 +100,14 @@ class ChannelManager:
     async def remove_channel(self, channel_id: int, removed_by: int = None) -> bool:
         """Remove a channel from monitoring (soft delete)."""
         try:
+            logger.info(f"🔥 CHANNEL_MANAGER: remove_channel called with {channel_id}")
+
             if self.channels_collection is None:
-                logger.error("Channels collection not available")
+                logger.error("🔥 CHANNEL_MANAGER: Channels collection not available")
                 return False
-            
+
+            logger.info(f"🔥 CHANNEL_MANAGER: Collection available, performing soft delete")
+
             # Soft delete - mark as inactive instead of deleting
             result = self.channels_collection.update_one(
                 {'channel_id': channel_id},
@@ -117,12 +121,14 @@ class ChannelManager:
                     }
                 }
             )
-            
+
+            logger.info(f"🔥 CHANNEL_MANAGER: Update result - matched: {result.matched_count}, modified: {result.modified_count}")
+
             if result.modified_count > 0:
-                logger.info(f"Channel {channel_id} removed from monitoring")
+                logger.info(f"🔥 CHANNEL_MANAGER: Channel {channel_id} successfully marked as inactive")
                 return True
             else:
-                logger.warning(f"Channel {channel_id} not found or already inactive")
+                logger.warning(f"🔥 CHANNEL_MANAGER: Channel {channel_id} not found or already inactive")
                 return False
                 
         except Exception as e:
@@ -294,7 +300,10 @@ async def add_channel(channel_id: int, channel_username: str = None,
 
 async def remove_channel(channel_id: int, removed_by: int = None) -> bool:
     """Remove a channel from monitoring."""
-    return await channel_manager.remove_channel(channel_id, removed_by)
+    logger.info(f"🔥 CONVENIENCE: remove_channel called with {channel_id}")
+    result = await channel_manager.remove_channel(channel_id, removed_by)
+    logger.info(f"🔥 CONVENIENCE: remove_channel result = {result}")
+    return result
 
 
 async def get_active_channels() -> List[Dict[str, Any]]:

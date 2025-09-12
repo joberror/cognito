@@ -447,6 +447,9 @@ class ChannelHandler:
         callback_data = query.data
         user = update.effective_user
 
+        logger.info(f"🔥 CALLBACK: Channel handler received callback: {callback_data}")
+        logger.info(f"🔥 CALLBACK: User: {user.id} ({user.username})")
+
         # Check admin permissions
         if not await is_admin(user.id):
             await query.edit_message_text(
@@ -473,9 +476,12 @@ class ChannelHandler:
         elif callback_data.startswith("toggle_search_"):
             channel_id = int(callback_data.split("_")[-1])
             await self._toggle_channel_search(query, context, channel_id)
+        elif callback_data.startswith("ask_remove_"):
+            channel_id = int(callback_data.split("_")[-1])
+            await self._ask_channel_removal_confirmation(query, context, channel_id)
         elif callback_data.startswith("confirm_remove_"):
             channel_id = int(callback_data.split("_")[-1])
-            await self._confirm_channel_removal(query, context, channel_id)
+            await self._execute_channel_removal(query, context, channel_id)
         elif callback_data == "cancel_remove":
             await query.edit_message_text(
                 "❌ <b>Channel Removal Cancelled</b>\n\n"
@@ -545,11 +551,19 @@ class ChannelHandler:
             ]
         ])
 
-        await query.edit_message_text(
-            message_text,
-            parse_mode=ParseMode.HTML,
-            reply_markup=InlineKeyboardMarkup(keyboard)
-        )
+        try:
+            await query.edit_message_text(
+                message_text,
+                parse_mode=ParseMode.HTML,
+                reply_markup=InlineKeyboardMarkup(keyboard)
+            )
+        except Exception as e:
+            # Handle "message not modified" error for refresh button
+            if "Message is not modified" in str(e):
+                await query.answer("✅ Channel list is already up to date!", show_alert=False)
+            else:
+                logger.error(f"Error updating channel list: {e}")
+                await query.answer("❌ Error refreshing channel list", show_alert=True)
 
 
     async def _show_add_channel_prompt(self, query, context):
@@ -649,7 +663,7 @@ class ChannelHandler:
             keyboard.append([
                 InlineKeyboardButton(
                     "🗑️ Forget Channel",
-                    callback_data=f"confirm_remove_{channel_id}"
+                    callback_data=f"ask_remove_{channel_id}"
                 )
             ])
 
@@ -714,13 +728,48 @@ class ChannelHandler:
         else:
             await query.answer("❌ Failed to update search status", show_alert=True)
 
-    async def _confirm_channel_removal(self, query, context, channel_id: int):
-        """Confirm and execute channel removal."""
+    async def _ask_channel_removal_confirmation(self, query, context, channel_id: int):
+        """Show confirmation dialog for channel removal."""
+        # Get channel info for confirmation
+        channel = await get_channel_info(channel_id)
+        if not channel:
+            await query.edit_message_text(
+                "❌ <b>Channel Not Found</b>\n\n"
+                "This channel is no longer available.",
+                parse_mode=ParseMode.HTML,
+                reply_markup=InlineKeyboardMarkup([[
+                    InlineKeyboardButton("🔙 Back to Channels", callback_data="manage_channels")
+                ]])
+            )
+            return
+
+        channel_name = channel.get('channel_name', 'Unknown Channel')
+        await query.edit_message_text(
+            f"⚠️ <b>Confirm Channel Removal</b>\n\n"
+            f"📺 <b>Channel:</b> {channel_name}\n"
+            f"🆔 <b>ID:</b> <code>{channel_id}</code>\n\n"
+            f"🚨 <b>Warning:</b> This will permanently remove the channel from monitoring and "
+            f"delete all indexed content. This action cannot be undone.\n\n"
+            f"Are you sure you want to continue?",
+            parse_mode=ParseMode.HTML,
+            reply_markup=InlineKeyboardMarkup([
+                [
+                    InlineKeyboardButton("✅ Yes, Remove", callback_data=f"confirm_remove_{channel_id}"),
+                    InlineKeyboardButton("❌ Cancel", callback_data=f"manage_channel_{channel_id}")
+                ]
+            ])
+        )
+
+    async def _execute_channel_removal(self, query, context, channel_id: int):
+        """Execute the actual channel removal after confirmation."""
         user_id = query.from_user.id
+
+        logger.info(f"🔥 REMOVE: Starting removal of channel {channel_id} by user {user_id}")
 
         # Get channel info for confirmation
         channel = await get_channel_info(channel_id)
         if not channel:
+            logger.warning(f"🔥 REMOVE: Channel {channel_id} not found in database")
             await query.edit_message_text(
                 "❌ <b>Channel Not Found</b>\n\n"
                 "This channel is no longer available.",
@@ -728,8 +777,13 @@ class ChannelHandler:
             )
             return
 
+        logger.info(f"🔥 REMOVE: Channel found: {channel.get('channel_name', 'Unknown')}")
+        logger.info(f"🔥 REMOVE: Calling remove_channel function...")
+
         # Remove channel
         success = await remove_channel(channel_id, user_id)
+
+        logger.info(f"🔥 REMOVE: remove_channel returned: {success} (type: {type(success)})")
 
         if success:
             channel_name = channel.get('channel_name', 'Unknown Channel')
