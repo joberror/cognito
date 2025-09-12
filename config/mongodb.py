@@ -226,7 +226,7 @@ mongodb_manager = MongoDBManager()
 
 def get_mongodb_connection() -> Optional[Database]:
     """Get MongoDB database connection."""
-    if not mongodb_manager.database:
+    if mongodb_manager.database is None:
         if mongodb_manager.connect():
             return mongodb_manager.database
         return None
@@ -236,7 +236,7 @@ def get_mongodb_connection() -> Optional[Database]:
 def get_collection(collection_name: str) -> Optional[Collection]:
     """Get a specific MongoDB collection."""
     # Ensure connection is established
-    if not mongodb_manager.database:
+    if mongodb_manager.database is None:
         logger.info("Database not connected, attempting to connect...")
         if not mongodb_manager.connect():
             logger.error("Failed to establish database connection")
