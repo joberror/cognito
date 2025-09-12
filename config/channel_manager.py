@@ -23,7 +23,7 @@ class ChannelManager:
         try:
             logger.info(f"Attempting to add channel {channel_id} with username {channel_username}")
 
-            if not self.channels_collection:
+            if self.channels_collection is None:
                 logger.error("Channels collection not available")
                 return False
 
@@ -98,7 +98,7 @@ class ChannelManager:
     async def remove_channel(self, channel_id: int, removed_by: int = None) -> bool:
         """Remove a channel from monitoring (soft delete)."""
         try:
-            if not self.channels_collection:
+            if self.channels_collection is None:
                 logger.error("Channels collection not available")
                 return False
             
@@ -130,7 +130,7 @@ class ChannelManager:
     async def get_active_channels(self) -> List[Dict[str, Any]]:
         """Get all active monitored channels."""
         try:
-            if not self.channels_collection:
+            if self.channels_collection is None:
                 return []
             
             channels = list(self.channels_collection.find({
@@ -147,7 +147,7 @@ class ChannelManager:
     async def get_all_channels(self, include_inactive: bool = False) -> List[Dict[str, Any]]:
         """Get all channels (active and optionally inactive)."""
         try:
-            if not self.channels_collection:
+            if self.channels_collection is None:
                 return []
             
             query = {}
@@ -164,7 +164,7 @@ class ChannelManager:
     async def get_channel_info(self, channel_id: int) -> Optional[Dict[str, Any]]:
         """Get information about a specific channel."""
         try:
-            if not self.channels_collection:
+            if self.channels_collection is None:
                 return None
             
             channel = self.channels_collection.find_one({'channel_id': channel_id})
@@ -178,7 +178,7 @@ class ChannelManager:
                                     updated_by: int = None) -> bool:
         """Update channel-specific settings."""
         try:
-            if not self.channels_collection:
+            if self.channels_collection is None:
                 logger.error("Channels collection not available")
                 return False
             
@@ -207,7 +207,7 @@ class ChannelManager:
     async def is_channel_monitored(self, channel_id: int) -> bool:
         """Check if a channel is being monitored."""
         try:
-            if not self.channels_collection:
+            if self.channels_collection is None:
                 return False
             
             channel = self.channels_collection.find_one({
@@ -225,7 +225,7 @@ class ChannelManager:
     async def get_channel_stats(self) -> Dict[str, int]:
         """Get channel statistics."""
         try:
-            if not self.channels_collection:
+            if self.channels_collection is None:
                 return {'total': 0, 'active': 0, 'inactive': 0}
             
             total = self.channels_collection.count_documents({})
@@ -246,7 +246,7 @@ class ChannelManager:
                                       updated_by: int = None) -> bool:
         """Enable or disable monitoring for a channel."""
         try:
-            if not self.channels_collection:
+            if self.channels_collection is None:
                 return False
             
             result = self.channels_collection.update_one(
