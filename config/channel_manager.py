@@ -73,22 +73,13 @@ class ChannelManager:
                 'max_file_size': 2147483648,  # 2GB default
             }
 
-            logger.info(f"Attempting to insert channel document: {channel_doc}")
-            logger.info(f"Collection available: {self.channels_collection is not None}")
+            result = self.channels_collection.insert_one(channel_doc)
 
-            try:
-                result = self.channels_collection.insert_one(channel_doc)
-                logger.info(f"Insert result: {result}")
-                logger.info(f"Inserted ID: {result.inserted_id}")
-
-                if result.inserted_id:
-                    logger.info(f"Channel {channel_id} ({channel_username}) added successfully")
-                    return True
-                else:
-                    logger.error(f"Failed to add channel {channel_id} - no inserted_id")
-                    return False
-            except Exception as insert_error:
-                logger.error(f"Database insert error for channel {channel_id}: {insert_error}")
+            if result.inserted_id:
+                logger.info(f"Channel {channel_id} ({channel_username}) added successfully")
+                return True
+            else:
+                logger.error(f"Failed to add channel {channel_id}")
                 return False
                 
         except Exception as e:

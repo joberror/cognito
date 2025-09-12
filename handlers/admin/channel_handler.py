@@ -131,9 +131,7 @@ class ChannelHandler:
         
         try:
             # Get channel information from Telegram
-            logger.info(f"Getting channel info for: {channel_info}")
             telegram_info = await get_channel_info_from_telegram(context.bot, channel_info)
-            logger.info(f"Telegram info result: {telegram_info}")
 
             if not telegram_info:
                 await processing_msg.edit_text(
@@ -147,9 +145,7 @@ class ChannelHandler:
                 return
             
             # Verify bot admin permissions
-            logger.info(f"Verifying bot permissions for channel: {telegram_info['channel_id']}")
             has_permissions = await verify_bot_admin_permissions(context.bot, telegram_info['channel_id'])
-            logger.info(f"Bot permissions result: {has_permissions}")
 
             if not has_permissions:
                 await processing_msg.edit_text(
@@ -164,14 +160,12 @@ class ChannelHandler:
                 return
 
             # Add channel to database
-            logger.info(f"Adding channel to database: {telegram_info['channel_id']}")
             success = await add_channel(
                 channel_id=telegram_info['channel_id'],
                 channel_username=telegram_info.get('username'),
                 channel_name=telegram_info.get('title'),
                 added_by=user_id
             )
-            logger.info(f"Add channel result: {success}")
             
             if success == True:
                 await processing_msg.edit_text(
